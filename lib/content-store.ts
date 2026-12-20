@@ -109,6 +109,9 @@ export async function writeContent(raw: unknown): Promise<SiteContent> {
   // Throw away the cached copy and every page built from it.
   revalidateTag(CONTENT_TAG, { expire: 0 })
   revalidatePath('/', 'layout')
+  // Not under the layout: the AI profile and the sitemap.
+  revalidatePath('/llms.txt')
+  revalidatePath('/sitemap.xml')
 
   return content
 }

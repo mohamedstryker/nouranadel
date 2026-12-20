@@ -332,6 +332,20 @@ export function normalizeContent(raw: unknown): SiteContent {
   }
 }
 
+/* ── Site address ──────────────────────────────────────────────────────────── */
+
+/**
+ * The site's official address, used for Google (canonical link, sitemap) and
+ * share previews. The SITE_URL environment variable wins, so a typo in the
+ * dashboard can never point Google at the wrong domain; then the address
+ * from the dashboard; then the address Vercel gave the site.
+ */
+export function siteBaseUrl(site: Pick<SiteSettings, 'url'>): string {
+  const fromEnv = typeof process !== 'undefined' ? cleanLink(process.env.SITE_URL ?? '') : ''
+  const vercelHost = typeof process !== 'undefined' ? process.env.VERCEL_PROJECT_PRODUCTION_URL : ''
+  return (fromEnv || site.url || (vercelHost ? `https://${vercelHost}` : '')).replace(/\/$/, '')
+}
+
 /* ── Resolve ───────────────────────────────────────────────────────────────── */
 
 /** Adds everything the site works out from the content: links, card sizes, ticker words. */

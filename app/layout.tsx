@@ -1,6 +1,7 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Instrument_Sans, Syne } from 'next/font/google'
+import { siteBaseUrl } from '@/lib/content'
 import { getContent } from '@/lib/content-store'
 import './globals.css'
 
@@ -28,8 +29,7 @@ const instrumentSans = Instrument_Sans({
  */
 export async function generateMetadata(): Promise<Metadata> {
   const { site } = await getContent()
-  const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL
-  const baseUrl = site.url || (vercelHost ? `https://${vercelHost}` : '')
+  const baseUrl = siteBaseUrl(site)
 
   return {
   // Needed so the share image gets an absolute URL. Uses the site address from
@@ -41,11 +41,16 @@ export async function generateMetadata(): Promise<Metadata> {
   },
   description: site.seoDescription,
   applicationName: `${site.name} Portfolio`,
-  authors: [{ name: site.name, ...(site.url ? { url: site.url } : {}) }],
+  authors: [{ name: site.name, ...(baseUrl ? { url: baseUrl } : {}) }],
   creator: site.name,
   keywords: [
     site.name,
+    `${site.name} graphic designer`,
+    site.name.split(' ')[0],
     'graphic designer',
+    'graphic designer Egypt',
+    'AI video',
+    'branding',
     'brand identity',
     'logo design',
     'packaging design',
@@ -68,7 +73,10 @@ export async function generateMetadata(): Promise<Metadata> {
     title: site.seoTitle,
     description: site.seoDescription,
   },
-  robots: { index: true, follow: true },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large' } },
+  ...(process.env.GOOGLE_SITE_VERIFICATION
+    ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } }
+    : {}),
   formatDetection: { telephone: false },
   }
 }

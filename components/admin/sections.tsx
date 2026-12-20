@@ -607,11 +607,11 @@ export function SeoSection(props: SectionProps) {
       <Card>
         <TextField
           label="Site address"
-          hint="The live address of the site, once you have it. Needed for share previews."
+          hint="The site's official address. Google and share previews use it. (The site's settings can lock it, so a typo here never sends Google to the wrong place.)"
           type="url"
           inputMode="url"
           value={site.url}
-          placeholder="https://nouranadel.com"
+          placeholder="https://www.nouranadel.art"
           onChange={(url) => patchSite({ url })}
         />
         <TextField label="Title" hint="The browser tab and the blue link in Google." value={site.seoTitle} maxLength={120} onChange={(seoTitle) => patchSite({ seoTitle })} />

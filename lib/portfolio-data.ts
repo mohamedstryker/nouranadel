@@ -109,7 +109,7 @@ export const site = {
   jobTitle: 'Graphic Designer',
 
   /** TODO: the live address, e.g. 'https://nouranadel.com'. Needed for sharing previews. */
-  url: '',
+  url: 'https://www.nouranadel.art',
 
   /** Browser tab + Google title. */
   seoTitle: 'Nouran Adel — Graphic Designer, Brand Identity & Art Direction',
