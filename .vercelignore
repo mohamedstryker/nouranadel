@@ -1,0 +1,6 @@
+# Never uploaded to Vercel: local secrets, local dashboard data, working files.
+.env*.local
+.data
+public/uploads
+.claude
+docs/screenshots

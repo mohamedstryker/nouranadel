@@ -1,0 +1,24 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+*.tsbuildinfo
+next-env.d.ts
+
+# env files (secrets)
+.env*
+!.env.example
+
+# vercel
+.vercel
+
+# local dashboard data and uploads (live data is in Supabase)
+.data
+public/uploads
+
+# misc
+.DS_Store
+.claude
+docs/screenshots
