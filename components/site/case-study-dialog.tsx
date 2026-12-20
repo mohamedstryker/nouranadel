@@ -97,6 +97,18 @@ export function CaseStudyDialog({ projects, activeSlug, onClose, onNavigate }: C
               >
                 {project.title}
               </h2>
+              {project.behance && (
+                <a
+                  href={project.behance}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-full bg-lime px-5 font-mono text-xs uppercase tracking-[0.18em] text-background transition-opacity hover:opacity-90"
+                >
+                  View on Behance
+                  <span aria-hidden="true">↗</span>
+                  <span className="sr-only">(opens in a new tab)</span>
+                </a>
+              )}
             </header>
 
             <CaseStudyFigure
@@ -162,14 +174,19 @@ export function CaseStudyDialog({ projects, activeSlug, onClose, onNavigate }: C
 
             {project.gallery.length > 0 && (
               <div className="mt-14 space-y-5 md:mt-20 md:space-y-8">
-                {project.gallery.map((image, imageIndex) => (
-                  <CaseStudyFigure
-                    key={`${image.src}-${imageIndex}`}
-                    image={image}
-                    fallbackAlt={`${project.title}, image ${imageIndex + 1} of ${project.gallery.length}`}
-                    slotLabel={`Gallery image ${imageIndex + 1} — public/work/${project.slug}/${String(imageIndex + 1).padStart(2, '0')}.jpg`}
-                  />
-                ))}
+                {project.gallery.map((item, itemIndex) => {
+                  const label = item.alt || `${project.title}, item ${itemIndex + 1} of ${project.gallery.length}`
+                  if (item.kind === 'video') return <CaseStudyVideo key={`${item.src}-${itemIndex}`} src={item.src} label={label} />
+                  if (item.kind === 'embed') return <CaseStudyEmbed key={`${item.src}-${itemIndex}`} src={item.src} label={label} />
+                  return (
+                    <CaseStudyFigure
+                      key={`${item.src}-${itemIndex}`}
+                      image={item}
+                      fallbackAlt={label}
+                      slotLabel={`Gallery image ${itemIndex + 1} — public/work/${project.slug}/${String(itemIndex + 1).padStart(2, '0')}.jpg`}
+                    />
+                  )
+                })}
               </div>
             )}
 
@@ -252,6 +269,40 @@ function CaseStudyFigure({
           <span className="rounded-full bg-background/90 px-3 py-1 font-mono text-xs text-foreground">{slotLabel}</span>
         </figcaption>
       )}
+    </figure>
+  )
+}
+
+/** An uploaded video file. It keeps its own proportions, like the images. */
+function CaseStudyVideo({ src, label }: { src: string; label: string }) {
+  return (
+    <figure className="overflow-hidden rounded-2xl border border-foreground/15 bg-black md:rounded-3xl">
+      {/* "#t=0.1" makes browsers show the first frame instead of a black box. */}
+      <video
+        src={`${src}#t=0.1`}
+        controls
+        playsInline
+        preload="metadata"
+        aria-label={label}
+        className="block h-auto max-h-[85vh] w-full"
+      />
+    </figure>
+  )
+}
+
+/** A YouTube or Vimeo video. Loads only when it scrolls near the screen. */
+function CaseStudyEmbed({ src, label }: { src: string; label: string }) {
+  return (
+    <figure className="overflow-hidden rounded-2xl border border-foreground/15 bg-black md:rounded-3xl">
+      <iframe
+        src={src}
+        title={label}
+        loading="lazy"
+        allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+        allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"
+        className="block aspect-video w-full"
+      />
     </figure>
   )
 }

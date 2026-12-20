@@ -22,6 +22,7 @@ import {
   testimonials as defaultTestimonials,
   type ProcessStep,
   type Project,
+  type MediaKind,
   type ProjectImage,
   type ProjectInput,
   type Service,
@@ -146,11 +147,68 @@ export function slugify(value: string): string {
     .slice(0, 60)
 }
 
+/**
+ * Turns a YouTube or Vimeo address (watch page, short link, or embed) into
+ * its embed address. Anything else gives ''.
+ */
+export function videoEmbedUrl(value: unknown): string {
+  const raw = cleanLink(value)
+  if (!raw) return ''
+  let url: URL
+  try {
+    url = new URL(raw)
+  } catch {
+    return ''
+  }
+  const host = url.hostname.replace(/^www\.|^m\./, '')
+  const id = (pattern: RegExp, candidate: string | null | undefined) =>
+    candidate && pattern.test(candidate) ? candidate : ''
+
+  if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    const parts = url.pathname.split('/').filter(Boolean)
+    const fromPath = ['embed', 'shorts', 'live'].includes(parts[0]) ? parts[1] : ''
+    const videoId = id(/^[\w-]{6,20}$/, fromPath || url.searchParams.get('v'))
+    return videoId ? `https://www.youtube-nocookie.com/embed/${videoId}` : ''
+  }
+  if (host === 'youtu.be') {
+    const videoId = id(/^[\w-]{6,20}$/, url.pathname.split('/').filter(Boolean)[0])
+    return videoId ? `https://www.youtube-nocookie.com/embed/${videoId}` : ''
+  }
+  if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+    const parts = url.pathname.split('/').filter(Boolean)
+    const numeric = parts.find((part) => /^\d{5,12}$/.test(part))
+    if (!numeric) return ''
+    // Unlisted videos carry a privacy hash after the id ("vimeo.com/123/abc" or "?h=abc").
+    const after = parts[parts.indexOf(numeric) + 1]
+    const hash = id(/^[a-f0-9]{6,20}$/i, url.searchParams.get('h') || after)
+    return `https://player.vimeo.com/video/${numeric}${hash ? `?h=${hash}` : ''}`
+  }
+  return ''
+}
+
+/** Uploaded videos may only be https files (or files of this site). */
+function videoSrc(value: unknown): string {
+  const src = line(value, '', 600)
+  if (src.startsWith('/') && !src.startsWith('//')) return src
+  return /^https:\/\//i.test(src) ? src : ''
+}
+
 /* ── Normalize ─────────────────────────────────────────────────────────────── */
 
 function cleanImage(value: unknown): ProjectImage | null {
-  const image = record(value)
-  return { src: imageSrc(image.src, SLOT_COVER), alt: line(image.alt, '', 200) }
+  const item = record(value)
+  const kind: MediaKind = item.kind === 'video' || item.kind === 'embed' ? item.kind : 'image'
+  const alt = line(item.alt, '', 200)
+
+  if (kind === 'video') {
+    const src = videoSrc(item.src)
+    return src ? { kind, src, alt } : null
+  }
+  if (kind === 'embed') {
+    const src = videoEmbedUrl(item.src)
+    return src ? { kind, src, alt } : null
+  }
+  return { kind, src: imageSrc(item.src, SLOT_COVER), alt }
 }
 
 function cleanProjects(value: unknown): ProjectInput[] {
@@ -180,6 +238,7 @@ function cleanProjects(value: unknown): ProjectInput[] {
       tags: list(project.tags, LIMITS.tags, (tag) => line(tag, '', 40) || null),
       image: imageSrc(project.image, SLOT_COVER),
       imageAlt: line(project.imageAlt, '', 200),
+      behance: cleanLink(project.behance),
       gallery: list(project.gallery, LIMITS.gallery, cleanImage),
     }
   })
@@ -311,6 +370,7 @@ export function emptyProject(position: number): ProjectInput {
     tags: [],
     image: SLOT_COVER,
     imageAlt: '',
+    behance: '',
     gallery: [],
   }
 }

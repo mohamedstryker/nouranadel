@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { LIMITS, emptyProject, type SiteContent, type SiteSettings } from '@/lib/content'
+import { LIMITS, emptyProject, videoEmbedUrl, type SiteContent, type SiteSettings } from '@/lib/content'
 import { SLOT_COVER, SLOT_PORTRAIT, isSlotImage, type ProjectImage, type ProjectInput } from '@/lib/portfolio-data'
 import {
   AddButton,
@@ -17,6 +17,8 @@ import {
   replaceItem,
   smallButtonClass,
   uploadImage,
+  uploadVideo,
+  ACCEPTED_VIDEOS,
 } from './fields'
 
 /* One form per tab of the dashboard. Each gets the whole content document and
@@ -138,12 +140,14 @@ export function AboutSection({ content, onChange }: SectionProps) {
 /* ── Projects ──────────────────────────────────────────────────────────────── */
 
 function GalleryEditor({ gallery, onChange }: { gallery: ProjectImage[]; onChange: (gallery: ProjectImage[]) => void }) {
-  const inputRef = useRef<HTMLInputElement>(null)
+  const imageInputRef = useRef<HTMLInputElement>(null)
+  const videoInputRef = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState('')
   const [error, setError] = useState('')
+  const [linkDraft, setLinkDraft] = useState('')
   const room = LIMITS.gallery - gallery.length
 
-  async function addFiles(files: FileList | null) {
+  async function addFiles(files: FileList | null, kind: 'image' | 'video') {
     if (!files || files.length === 0) return
     const chosen = Array.from(files).slice(0, room)
     const added: ProjectImage[] = []
@@ -151,8 +155,15 @@ function GalleryEditor({ gallery, onChange }: { gallery: ProjectImage[]; onChang
 
     try {
       for (const [index, file] of chosen.entries()) {
-        setProgress(`Uploading ${index + 1} of ${chosen.length}…`)
-        added.push({ src: await uploadImage(file), alt: '' })
+        const count = `${index + 1} of ${chosen.length}`
+        if (kind === 'video') {
+          setProgress(`Uploading video ${count}… 0%`)
+          const src = await uploadVideo(file, (percent) => setProgress(`Uploading video ${count}… ${percent}%`))
+          added.push({ kind: 'video', src, alt: '' })
+        } else {
+          setProgress(`Uploading image ${count}…`)
+          added.push({ kind: 'image', src: await uploadImage(file), alt: '' })
+        }
       }
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : 'An upload failed. Try again.')
@@ -160,37 +171,63 @@ function GalleryEditor({ gallery, onChange }: { gallery: ProjectImage[]; onChang
       // Keep whatever did upload, even if a later file failed.
       if (added.length > 0) onChange([...gallery, ...added])
       setProgress('')
-      if (inputRef.current) inputRef.current.value = ''
+      if (imageInputRef.current) imageInputRef.current.value = ''
+      if (videoInputRef.current) videoInputRef.current.value = ''
     }
   }
 
+  function addLink() {
+    const src = videoEmbedUrl(linkDraft)
+    if (!src) {
+      setError('Paste a YouTube or Vimeo video link, for example https://youtu.be/… or https://vimeo.com/…')
+      return
+    }
+    setError('')
+    setLinkDraft('')
+    onChange([...gallery, { kind: 'embed', src, alt: '' }])
+  }
+
+  const nounFor = (item: ProjectImage) => (item.kind === 'video' || item.kind === 'embed' ? 'video' : 'image')
+
   return (
     <div>
-      <p className="text-sm font-semibold text-foreground">Case study images</p>
+      <p className="text-sm font-semibold text-foreground">Case study images and videos</p>
       <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-        The large images shown when someone opens the project, in this order. You can pick several at once.
+        Shown full size when someone opens the project, in this order. Add images, upload video files (MP4, WebM or MOV,
+        up to 50 MB), or paste a YouTube / Vimeo link for longer videos.
       </p>
 
       <ul className="mt-3 grid gap-3">
-        {gallery.map((image, index) => (
+        {gallery.map((item, index) => (
           <li key={index} className="flex flex-col gap-3 rounded-xl border border-foreground/10 p-3 sm:flex-row sm:items-center">
             <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-lg border border-foreground/15 bg-black sm:w-36">
-              {isSlotImage(image.src) ? (
+              {item.kind === 'video' ? (
+                <video src={`${item.src}#t=0.1`} muted playsInline preload="metadata" className="absolute inset-0 size-full object-cover" />
+              ) : item.kind === 'embed' ? (
+                <span className="absolute inset-0 grid place-items-center px-2 text-center text-xs uppercase tracking-[0.14em] text-lime">
+                  {item.src.includes('vimeo') ? 'Vimeo video' : 'YouTube video'}
+                </span>
+              ) : isSlotImage(item.src) ? (
                 <span className="absolute inset-0 grid place-items-center text-xs uppercase tracking-[0.14em] text-lime">Empty</span>
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={image.src} alt="" className="absolute inset-0 size-full object-cover" />
+                <img src={item.src} alt="" className="absolute inset-0 size-full object-cover" />
+              )}
+              {item.kind !== 'image' && item.kind !== undefined && (
+                <span className="absolute left-1.5 top-1.5 rounded bg-background/85 px-1.5 py-0.5 text-[10px] uppercase tracking-[0.12em] text-foreground">
+                  Video
+                </span>
               )}
             </div>
             <div className="grid min-w-0 flex-1 gap-3">
               <TextField
-                label={`Image ${index + 1} description`}
-                value={image.alt}
-                placeholder="What is in the picture"
+                label={`${nounFor(item) === 'video' ? 'Video' : 'Image'} ${index + 1} description`}
+                value={item.alt}
+                placeholder={nounFor(item) === 'video' ? 'What the video shows' : 'What is in the picture'}
                 maxLength={200}
                 onChange={(alt) => onChange(replaceItem(gallery, index, { alt }))}
               />
-              <ItemControls index={index} count={gallery.length} noun="image" onMove={(to) => onChange(moveItem(gallery, index, to))} onRemove={() => onChange(removeItem(gallery, index))} />
+              <ItemControls index={index} count={gallery.length} noun={nounFor(item)} onMove={(to) => onChange(moveItem(gallery, index, to))} onRemove={() => onChange(removeItem(gallery, index))} />
             </div>
           </li>
         ))}
@@ -198,19 +235,51 @@ function GalleryEditor({ gallery, onChange }: { gallery: ProjectImage[]; onChang
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <input
-          ref={inputRef}
+          ref={imageInputRef}
           type="file"
           accept="image/jpeg,image/png,image/webp"
           multiple
           className="sr-only"
           tabIndex={-1}
-          onChange={(event) => addFiles(event.target.files)}
+          onChange={(event) => addFiles(event.target.files, 'image')}
         />
-        <AddButton disabled={Boolean(progress) || room <= 0} onClick={() => inputRef.current?.click()}>
+        <input
+          ref={videoInputRef}
+          type="file"
+          accept={ACCEPTED_VIDEOS}
+          multiple
+          className="sr-only"
+          tabIndex={-1}
+          onChange={(event) => addFiles(event.target.files, 'video')}
+        />
+        <AddButton disabled={Boolean(progress) || room <= 0} onClick={() => imageInputRef.current?.click()}>
           Add images
         </AddButton>
-        {progress && <p className="text-sm text-muted-foreground">{progress}</p>}
+        <AddButton disabled={Boolean(progress) || room <= 0} onClick={() => videoInputRef.current?.click()}>
+          Add videos
+        </AddButton>
+        {progress && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {progress}
+          </p>
+        )}
       </div>
+
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
+        <div className="min-w-0 flex-1">
+          <TextField
+            label="YouTube or Vimeo link"
+            value={linkDraft}
+            placeholder="https://youtu.be/… or https://vimeo.com/…"
+            maxLength={400}
+            onChange={setLinkDraft}
+          />
+        </div>
+        <AddButton disabled={!linkDraft.trim() || room <= 0} onClick={addLink}>
+          Add video link
+        </AddButton>
+      </div>
+
       {error && (
         <p role="alert" className="mt-2 text-sm text-pink">
           {error}
@@ -225,7 +294,7 @@ function ProjectEditor({ project, onPatch }: { project: ProjectInput; onPatch: (
     <div className="grid gap-5">
       <ImageField
         label="Cover image"
-        hint="Shown on the project card and at the top of the case study. A project without a cover shows as an empty slot on the site."
+        hint="Shown on the project card and at the top of the case study, at its own size (any shape works, nothing is cropped). A project without a cover shows as an empty slot on the site."
         src={project.image}
         slot={SLOT_COVER}
         onChange={(image) => onPatch({ image })}
@@ -244,6 +313,16 @@ function ProjectEditor({ project, onPatch }: { project: ProjectInput; onPatch: (
       <TextArea label="Brief" hint="Two to four sentences: who the client is, what they asked for, what you made." value={project.brief} rows={5} maxLength={1500} onChange={(brief) => onPatch({ brief })} />
       <TextArea label="Challenge (optional)" hint="Leave empty to hide this block." value={project.challenge} rows={3} maxLength={1500} onChange={(challenge) => onPatch({ challenge })} />
       <TextArea label="Result (optional)" hint="Leave empty to hide this block." value={project.result} rows={3} maxLength={1500} onChange={(result) => onPatch({ result })} />
+      <TextField
+        label="Behance link (optional)"
+        hint="Adds a “View on Behance” button to the case study. Leave empty to hide it."
+        type="url"
+        inputMode="url"
+        value={project.behance}
+        placeholder="https://www.behance.net/gallery/…"
+        maxLength={400}
+        onChange={(behance) => onPatch({ behance })}
+      />
       <CommaListField label="Tags" hint="Separate with commas." value={project.tags} placeholder="Identity, Packaging, Typography" onChange={(tags) => onPatch({ tags })} />
 
       <GalleryEditor gallery={project.gallery} onChange={(gallery) => onPatch({ gallery })} />
@@ -259,8 +338,8 @@ export function ProjectsSection({ content, onChange }: SectionProps) {
   return (
     <div>
       <SectionIntro title="Projects">
-        Your work. The first project gets the biggest card on the site, so put your best one first. Use the arrows to
-        change the order.
+        Your work. Projects show in this order on the site (left to right, top to bottom), so put your best one first.
+        Use the arrows to change the order.
       </SectionIntro>
 
       <div className="grid gap-4">

@@ -156,3 +156,38 @@ export async function saveUpload(file: File): Promise<string> {
   await writeFile(path.join(LOCAL_UPLOAD_DIR, name), bytes)
   return `/uploads/${name}`
 }
+
+/* ── Videos ────────────────────────────────────────────────────────────────── */
+
+/** Largest single file the Supabase free plan accepts. */
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024
+
+const VIDEO_TYPES: Record<string, string> = {
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+  'video/quicktime': 'mov',
+}
+
+/**
+ * Videos are too large to pass through the site's server (hosts cap a request
+ * at a few MB), so the dashboard uploads them straight to Supabase. This hands
+ * out a one-time upload address for one file, and the address it will have.
+ */
+export async function createVideoUpload(type: string, size: number): Promise<{ uploadUrl: string; url: string }> {
+  const extension = VIDEO_TYPES[type]
+  if (!extension) throw new UploadError('Only MP4, WebM or MOV videos can be uploaded.')
+  if (!Number.isFinite(size) || size <= 0) throw new UploadError('That video looks empty.')
+  if (size > MAX_VIDEO_BYTES) {
+    throw new UploadError('That video is too large (50 MB at most). Export it smaller, or upload it to YouTube or Vimeo and add the link instead.')
+  }
+  if (!usesSupabase()) {
+    throw new UploadError('Video uploads need Supabase storage. Add SUPABASE_URL and SUPABASE_SECRET_KEY first.')
+  }
+
+  const key = `videos/${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}.${extension}`
+  const bucket = supabase().storage.from(UPLOAD_BUCKET)
+  const { data, error } = await bucket.createSignedUploadUrl(key)
+  if (error || !data) throw error ?? new Error('Could not prepare the video upload.')
+
+  return { uploadUrl: data.signedUrl, url: bucket.getPublicUrl(key).data.publicUrl }
+}

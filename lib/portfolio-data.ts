@@ -34,10 +34,19 @@ export function isSlotImage(src: string) {
 
 /* ── Types ─────────────────────────────────────────────────────────────────── */
 
+/**
+ * One item of a case study gallery.
+ * - 'image': a picture (the default when `kind` is missing).
+ * - 'video': an uploaded video file (MP4 / WebM), played on the site.
+ * - 'embed': a YouTube or Vimeo video; `src` is its embed address.
+ */
+export type MediaKind = 'image' | 'video' | 'embed'
+
 export type ProjectImage = {
   src: string
-  /** Describe what is in the picture for people who cannot see it. */
+  /** Describe what is in the picture (or video) for people who cannot see it. */
   alt: string
+  kind?: MediaKind
 }
 
 export type Project = {
@@ -61,7 +70,9 @@ export type Project = {
   /** Cover image: used on the card and as the first image of the case study. */
   image: string
   imageAlt: string
-  /** Large images shown in the case study, in order. */
+  /** Optional link to the project on Behance. Leave '' to hide the button. */
+  behance: string
+  /** Large images and videos shown in the case study, in order. */
   gallery: ProjectImage[]
   /** Card size in the grid. Set automatically from PROJECT_LAYOUTS below. */
   layout: string
@@ -198,6 +209,7 @@ export const defaultProjects: ProjectInput[] = [
     tags: [],
     image: SLOT_COVER,
     imageAlt: '',
+    behance: '',
     gallery: [
       { src: SLOT_COVER, alt: '' },
       { src: SLOT_COVER, alt: '' },
@@ -218,6 +230,7 @@ export const defaultProjects: ProjectInput[] = [
     tags: [],
     image: SLOT_COVER,
     imageAlt: '',
+    behance: '',
     gallery: [
       { src: SLOT_COVER, alt: '' },
       { src: SLOT_COVER, alt: '' },
@@ -238,6 +251,7 @@ export const defaultProjects: ProjectInput[] = [
     tags: [],
     image: SLOT_COVER,
     imageAlt: '',
+    behance: '',
     gallery: [
       { src: SLOT_COVER, alt: '' },
       { src: SLOT_COVER, alt: '' },
@@ -258,6 +272,7 @@ export const defaultProjects: ProjectInput[] = [
     tags: [],
     image: SLOT_COVER,
     imageAlt: '',
+    behance: '',
     gallery: [
       { src: SLOT_COVER, alt: '' },
       { src: SLOT_COVER, alt: '' },
@@ -278,6 +293,7 @@ export const defaultProjects: ProjectInput[] = [
     tags: [],
     image: SLOT_COVER,
     imageAlt: '',
+    behance: '',
     gallery: [
       { src: SLOT_COVER, alt: '' },
       { src: SLOT_COVER, alt: '' },
@@ -298,6 +314,7 @@ export const defaultProjects: ProjectInput[] = [
     tags: [],
     image: SLOT_COVER,
     imageAlt: '',
+    behance: '',
     gallery: [
       { src: SLOT_COVER, alt: '' },
       { src: SLOT_COVER, alt: '' },
@@ -318,6 +335,7 @@ export const defaultProjects: ProjectInput[] = [
     tags: [],
     image: SLOT_COVER,
     imageAlt: '',
+    behance: '',
     gallery: [
       { src: SLOT_COVER, alt: '' },
       { src: SLOT_COVER, alt: '' },
@@ -338,6 +356,7 @@ export const defaultProjects: ProjectInput[] = [
     tags: [],
     image: SLOT_COVER,
     imageAlt: '',
+    behance: '',
     gallery: [
       { src: SLOT_COVER, alt: '' },
       { src: SLOT_COVER, alt: '' },
@@ -358,6 +377,7 @@ export const defaultProjects: ProjectInput[] = [
     tags: [],
     image: SLOT_COVER,
     imageAlt: '',
+    behance: '',
     gallery: [
       { src: SLOT_COVER, alt: '' },
       { src: SLOT_COVER, alt: '' },

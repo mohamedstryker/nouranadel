@@ -50,31 +50,35 @@ export function ProjectCard({ project, index, onOpen }: ProjectCardProps) {
       data-cursor="view"
       aria-label={`View case study: ${project.title}, ${project.category}, ${project.year}`}
       style={{ rotateX, rotateY, transformPerspective: 900 }}
-      className={`group relative isolate flex min-h-72 w-full flex-col justify-between overflow-hidden rounded-3xl p-5 text-left md:p-6 ${
-        isSlot ? 'border-2 border-dashed border-lime/60' : 'border border-foreground/15'
-      }`}
+      className="group flex w-full flex-col gap-4 text-left"
     >
-      {/* Decorative here: the link's label already names the project. */}
-      <Image
-        src={project.image}
-        alt=""
-        fill
-        loading={index === 0 ? 'eager' : 'lazy'}
-        sizes="(min-width: 1280px) 820px, (min-width: 1024px) 66vw, (min-width: 768px) 50vw, 100vw"
-        className="-z-10 object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-      />
+      {/* The cover keeps its own proportions: nothing is cropped. Decorative
+          here, since the link's label already names the project. */}
       <span
-        aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-gradient-to-t from-background via-background/55 to-background/10"
-      />
-
-      <span className="flex flex-wrap items-start justify-between gap-2 font-mono text-xs uppercase tracking-[0.2em] text-foreground">
-        <span className="max-w-full truncate rounded-full bg-background/85 px-3 py-1.5 backdrop-blur-md">{project.category}</span>
-        <span className="rounded-full bg-background/85 px-3 py-1.5 backdrop-blur-md">{project.year}</span>
+        className={`relative block overflow-hidden rounded-3xl ${
+          isSlot ? 'border-2 border-dashed border-lime/60' : 'border border-foreground/15 bg-surface'
+        }`}
+      >
+        <Image
+          src={project.image}
+          alt=""
+          width={1600}
+          height={1200}
+          loading={index < 2 ? 'eager' : 'lazy'}
+          sizes="(min-width: 1280px) 620px, (min-width: 768px) 50vw, 100vw"
+          className={`block w-full transition-transform duration-700 ease-out group-hover:scale-[1.03] ${
+            isSlot ? 'aspect-[4/3] object-cover' : 'h-auto'
+          }`}
+        />
       </span>
 
-      <span className="flex flex-col gap-3">
-        {isSlot && <SlotTag className="self-start">Slot — add your project</SlotTag>}
+      <span className="flex flex-col gap-3 px-1">
+        <span className="flex flex-wrap items-center gap-2 font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">
+          {project.category && <span className="max-w-full truncate">{project.category}</span>}
+          {project.category && project.year && <span aria-hidden="true">·</span>}
+          {project.year && <span>{project.year}</span>}
+          {isSlot && <SlotTag>Slot — add your project</SlotTag>}
+        </span>
         <span className="break-words font-display text-[clamp(1.75rem,4vw,3.25rem)] uppercase leading-[0.9] tracking-[-0.03em] text-foreground">
           {project.title}
         </span>

@@ -145,6 +145,51 @@ export async function uploadImage(file: File): Promise<string> {
   return result.url
 }
 
+export const ACCEPTED_VIDEOS = 'video/mp4,video/webm,video/quicktime'
+const MAX_VIDEO_MB = 50
+
+/**
+ * Sends a video straight to storage (videos are too big to go through the
+ * site's server) and gives back its address. `onProgress` gets 0–100.
+ */
+export async function uploadVideo(file: File, onProgress?: (percent: number) => void): Promise<string> {
+  if (file.size > MAX_VIDEO_MB * 1024 * 1024) {
+    throw new Error(`That video is too large (${MAX_VIDEO_MB} MB at most). Export it smaller, or upload it to YouTube or Vimeo and add the link instead.`)
+  }
+
+  const response = await fetch('/api/admin/upload-video', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: file.type, size: file.size }),
+  })
+  const result = (await response.json().catch(() => null)) as { uploadUrl?: string; url?: string; error?: string } | null
+  if (!response.ok || !result?.uploadUrl || !result.url) {
+    throw new Error(result?.error ?? 'The upload could not start. Try again.')
+  }
+
+  // Same request shape as Supabase's own uploadToSignedUrl, with progress.
+  const body = new FormData()
+  body.append('cacheControl', String(60 * 60 * 24 * 365))
+  body.append('', file)
+
+  await new Promise<void>((resolve, reject) => {
+    const request = new XMLHttpRequest()
+    request.open('PUT', result.uploadUrl!)
+    request.setRequestHeader('x-upsert', 'false')
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(Math.round((event.loaded / event.total) * 100))
+    }
+    request.onload = () =>
+      request.status >= 200 && request.status < 300
+        ? resolve()
+        : reject(new Error('The video upload failed. Try again.'))
+    request.onerror = () => reject(new Error('The video upload failed. Check your connection and try again.'))
+    request.send(body)
+  })
+
+  return result.url
+}
+
 const ACCEPTED_IMAGES = 'image/jpeg,image/png,image/webp'
 
 type ImageFieldProps = {

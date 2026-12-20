@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Project } from '@/lib/portfolio-data'
 import { CaseStudyDialog } from './case-study-dialog'
 import { ProjectCard } from './project-card'
@@ -19,7 +19,31 @@ function urlFor(slug: string | null) {
   return `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
 }
 
+/* Covers keep their own proportions, so the grid is a masonry of columns.
+   Projects are dealt across the columns in turn (1 2 / 3 4 …), so the reading
+   order stays left-to-right, top-to-bottom. One column on phones. */
+const WIDE_QUERY = '(min-width: 768px)'
+
+function subscribeToWidth(onChange: () => void) {
+  const query = window.matchMedia(WIDE_QUERY)
+  query.addEventListener('change', onChange)
+  return () => query.removeEventListener('change', onChange)
+}
+
+function useColumnCount() {
+  return useSyncExternalStore(
+    subscribeToWidth,
+    () => (window.matchMedia(WIDE_QUERY).matches ? 2 : 1),
+    () => 2,
+  )
+}
+
 export function WorkGrid({ projects }: { projects: Project[] }) {
+  const columnCount = useColumnCount()
+  const columns = Array.from({ length: columnCount }, (_, column) =>
+    projects.map((project, index) => ({ project, index })).filter(({ index }) => index % columnCount === column),
+  )
+
   const [activeSlug, setActiveSlug] = useState<string | null>(null)
   // True when this page pushed the history entry, so Close can simply go back.
   const pushedEntry = useRef(false)
@@ -66,13 +90,17 @@ export function WorkGrid({ projects }: { projects: Project[] }) {
 
   return (
     <>
-      <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6 lg:auto-rows-[minmax(16rem,auto)] lg:grid-cols-6">
-        {projects.map((project, index) => (
-          <li key={project.slug} className={`flex ${project.layout}`}>
-            <ProjectCard project={project} index={index} onOpen={() => openCase(project.slug)} />
-          </li>
+      <div className="flex items-start gap-4 md:gap-6">
+        {columns.map((column, columnIndex) => (
+          <ul key={columnIndex} className="flex min-w-0 flex-1 flex-col gap-4 md:gap-6">
+            {column.map(({ project, index }) => (
+              <li key={project.slug} className="flex">
+                <ProjectCard project={project} index={index} onOpen={() => openCase(project.slug)} />
+              </li>
+            ))}
+          </ul>
         ))}
-      </ul>
+      </div>
 
       <CaseStudyDialog projects={projects} activeSlug={activeSlug} onClose={closeCase} onNavigate={showCase} />
     </>
